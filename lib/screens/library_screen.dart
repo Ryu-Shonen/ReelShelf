@@ -9,6 +9,7 @@ import '../widgets/collection_item_views.dart';
 import '../widgets/collection_view_mode_toggle.dart';
 import '../widgets/empty_state.dart';
 import 'movie_detail_screen.dart';
+import 'series_detail_screen.dart';
 
 class LibraryView extends StatefulWidget {
   const LibraryView({
@@ -100,8 +101,9 @@ class _LibraryViewState extends State<LibraryView> {
   ) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) =>
-            MovieDetailScreen(itemId: item.id!),
+        builder: (_) => item.isSeries
+            ? SeriesDetailScreen(itemId: item.id!)
+            : MovieDetailScreen(itemId: item.id!),
       ),
     );
   }
@@ -114,10 +116,10 @@ class _LibraryViewState extends State<LibraryView> {
     if (owned.isEmpty) {
       return EmptyState(
         icon: Icons.local_movies_outlined,
-        title: 'Dein Filmregal ist noch leer',
+        title: 'Deine Sammlung ist noch leer',
         message:
-            'Füge deine erste Blu-ray, 4K UHD oder Sonderedition hinzu. Mit TMDB werden Cover und Filmdaten automatisch geladen.',
-        primaryLabel: 'Ersten Film hinzufügen',
+            'Füge deinen ersten Film oder deine erste Serie hinzu. Mit TMDB werden Cover und Metadaten automatisch geladen.',
+        primaryLabel: 'Ersten Titel hinzufügen',
         onPrimary: () => widget.onAdd(),
         secondaryLabel: 'Demo-Sammlung ansehen',
         onSecondary: () async {
@@ -171,7 +173,7 @@ class _LibraryViewState extends State<LibraryView> {
           child: Row(
             children: [
               Text(
-                '${items.length} ${items.length == 1 ? 'Film' : 'Filme'}',
+                '${items.where((e) => !e.isSeries).length} Filme · ${items.where((e) => e.isSeries).length} Serien',
                 style: TextStyle(
                   color: Colors.white.withValues(alpha: 0.55),
                   fontWeight: FontWeight.w600,
@@ -228,7 +230,7 @@ class _LibraryViewState extends State<LibraryView> {
           child: items.isEmpty
               ? Center(
                   child: Text(
-                    'Keine passenden Filme gefunden.',
+                    'Keine passenden Titel gefunden.',
                     style: TextStyle(
                       color: Colors.white.withValues(
                         alpha: 0.55,

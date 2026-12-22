@@ -365,7 +365,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Unstreamed nutzt TMDB für Cover, Beschreibungen, Laufzeiten und weitere Filmdaten. Der Token wird nur lokal auf deinem Gerät gespeichert.',
+                    'Unstreamed nutzt TMDB für Cover, Beschreibungen, Film-, Serien-, Staffel- und Episodendaten. Der Token wird nur lokal auf deinem Gerät gespeichert.',
                     style: TextStyle(
                       color: Colors.white.withValues(alpha: 0.62),
                     ),
@@ -730,7 +730,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const ListTile(
                   leading: Icon(Icons.movie_filter_rounded),
                   title: Text(
-                    'Unstreamed 0.5.0',
+                    'Unstreamed 0.6.0',
                     style: TextStyle(fontWeight: FontWeight.w800),
                   ),
                   subtitle: Text(
@@ -781,7 +781,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onTap: () => showLicensePage(
                     context: context,
                     applicationName: 'Unstreamed',
-                    applicationVersion: '0.5.0',
+                    applicationVersion: '0.6.0',
                   ),
                 ),
               ],

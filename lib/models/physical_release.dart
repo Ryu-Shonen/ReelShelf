@@ -31,7 +31,8 @@ class PhysicalRelease {
   final DateTime createdAt;
   final DateTime updatedAt;
 
-  bool get isBoxSet => releaseType == 'boxset';
+  bool get isBoxSet =>
+      releaseType == 'boxset' || releaseType == 'series_boxset';
 
   bool get hasScannableEan =>
       ean.isNotEmpty && !ean.startsWith('LOCALBOX-');
@@ -90,7 +91,11 @@ class PhysicalRelease {
       title: item.title,
       mediaFormat: item.mediaFormat,
       edition: item.edition,
-      releaseType: item.mediaFormat == 'Boxset' ? 'boxset' : 'single',
+      releaseType: item.isSeries
+          ? 'series_boxset'
+          : item.mediaFormat == 'Boxset'
+              ? 'boxset'
+              : 'single',
       region: region,
       createdAt: item.createdAt,
       updatedAt: now,

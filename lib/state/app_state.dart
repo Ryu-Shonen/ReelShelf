@@ -8,6 +8,7 @@ import '../models/imdb_rating.dart';
 import '../models/tmdb_movie.dart';
 import '../models/physical_release.dart';
 import '../models/release_component.dart';
+import '../models/series_progress.dart';
 import '../services/database_service.dart';
 import '../services/imdb_ratings_service.dart';
 import '../services/settings_service.dart';
@@ -31,6 +32,7 @@ class AppState extends ChangeNotifier {
   List<PhysicalRelease> _physicalReleases = const [];
   Map<int, List<ReleaseComponent>> _componentsByRelease = const {};
   Map<int, ImdbRating> _imdbRatingsByTmdbId = const {};
+  Map<int, SeriesProgress> _seriesProgressByTmdbId = const {};
   bool _imdbBusy = false;
   String? _imdbMessage;
   String _tmdbToken = '';
@@ -59,6 +61,15 @@ class AppState extends ChangeNotifier {
 
   List<CollectionItem> get wishlistItems =>
       _items.where((item) => item.wishlist).toList(growable: false);
+
+  List<CollectionItem> get ownedSeries => _items
+      .where((item) => !item.wishlist && item.isSeries)
+      .toList(growable: false);
+
+  SeriesProgress? progressForTmdbId(int? tmdbId) {
+    if (tmdbId == null) return null;
+    return _seriesProgressByTmdbId[tmdbId];
+  }
 
   Future<void> initialize() async {
     _busy = true;
@@ -95,6 +106,8 @@ class AppState extends ChangeNotifier {
     _componentsByRelease = grouped;
     _imdbRatingsByTmdbId =
         await _database.getAllImdbRatings();
+    _seriesProgressByTmdbId =
+        await _database.getAllSeriesProgress();
   }
 
   Future<void> refresh() async {
@@ -148,6 +161,7 @@ class AppState extends ChangeNotifier {
     final targets = <int, TmdbMovie>{};
 
     for (final item in _items) {
+      if (item.isSeries) continue;
       final tmdbId = item.tmdbId;
       if (tmdbId == null) continue;
 
@@ -220,7 +234,8 @@ class AppState extends ChangeNotifier {
     CollectionItem item,
   ) async {
     final normalized = PhysicalRelease.normalizeBarcode(item.ean);
-    final isBoxSet = item.mediaFormat == 'Boxset';
+    final isBoxSet =
+        item.mediaFormat == 'Boxset' || item.isSeries;
 
     if (normalized.isEmpty && !isBoxSet && item.releaseId == null) {
       return item;
@@ -265,12 +280,40 @@ class AppState extends ChangeNotifier {
     );
   }
 
+  Future<void> _ensureSeriesProgress(
+    CollectionItem item,
+  ) async {
+    if (!item.isSeries || item.tmdbId == null) return;
+
+    final tmdbId = item.tmdbId!;
+    final existing = _seriesProgressByTmdbId[tmdbId];
+
+    final progress = existing ??
+        SeriesProgress(
+          tmdbId: tmdbId,
+          title: item.title,
+          posterPath: item.posterPath,
+          totalEpisodes: item.numberOfEpisodes,
+          updatedAt: DateTime.now(),
+        );
+
+    await _database.upsertSeriesProgress(
+      progress.copyWith(
+        title: item.title,
+        posterPath: item.posterPath,
+        totalEpisodes: item.numberOfEpisodes,
+        updatedAt: DateTime.now(),
+      ),
+    );
+  }
+
   Future<CollectionItem> addItem(CollectionItem item) async {
     final now = DateTime.now();
     final prepared = await _attachRememberedRelease(
       item.copyWith(createdAt: now, updatedAt: now),
     );
     final saved = await _database.insert(prepared);
+    await _ensureSeriesProgress(saved);
     await refresh();
     return saved;
   }
@@ -280,6 +323,7 @@ class AppState extends ChangeNotifier {
       item.copyWith(updatedAt: DateTime.now()),
     );
     await _database.update(prepared);
+    await _ensureSeriesProgress(prepared);
     await refresh();
 
     for (final current in _items) {
@@ -309,6 +353,18 @@ class AppState extends ChangeNotifier {
   Future<void> deleteItem(CollectionItem item) async {
     if (item.id == null) return;
     await _database.delete(item.id!);
+    if (item.isSeries && item.tmdbId != null) {
+      await _database.deleteSeriesProgress(item.tmdbId!);
+    }
+    await refresh();
+  }
+
+  Future<void> saveSeriesProgress(
+    SeriesProgress progress,
+  ) async {
+    await _database.upsertSeriesProgress(
+      progress.copyWith(updatedAt: DateTime.now()),
+    );
     await refresh();
   }
 
@@ -338,12 +394,15 @@ class AppState extends ChangeNotifier {
 
     return const JsonEncoder.withIndent('  ').convert({
       'app': 'Unstreamed',
-      'version': 3,
+      'version': 4,
       'exportedAt': DateTime.now().toIso8601String(),
       'items': _items.map((item) => item.toJson()).toList(),
       'physicalReleases':
           _physicalReleases.map((release) => release.toJson()).toList(),
       'releaseComponents': components,
+      'seriesProgress': _seriesProgressByTmdbId.values
+          .map((progress) => progress.toJson())
+          .toList(),
     });
   }
 
@@ -352,6 +411,7 @@ class AppState extends ChangeNotifier {
     final List<dynamic> rawItems;
     final List<dynamic> rawReleases;
     final List<dynamic> rawComponents;
+    final List<dynamic> rawSeriesProgress;
 
     if (decoded is Map<String, dynamic> && decoded['items'] is List) {
       rawItems = decoded['items'] as List<dynamic>;
@@ -361,10 +421,14 @@ class AppState extends ChangeNotifier {
       rawComponents = decoded['releaseComponents'] is List
           ? decoded['releaseComponents'] as List<dynamic>
           : const [];
+      rawSeriesProgress = decoded['seriesProgress'] is List
+          ? decoded['seriesProgress'] as List<dynamic>
+          : const [];
     } else if (decoded is List) {
       rawItems = decoded;
       rawReleases = const [];
       rawComponents = const [];
+      rawSeriesProgress = const [];
     } else {
       throw const FormatException(
         'Das Backup enthält keine Filmliste.',
@@ -396,6 +460,7 @@ class AppState extends ChangeNotifier {
 
     await _database.clear();
     await _database.clearPhysicalReleases();
+    await _database.clearSeriesProgress();
 
     final oldToNewReleaseId = <int, int>{};
 
@@ -460,12 +525,28 @@ class AppState extends ChangeNotifier {
       await _database.insert(prepared);
     }
 
+    for (final entry in rawSeriesProgress.whereType<Map>()) {
+      final normalized = <String, dynamic>{};
+      for (final mapEntry in entry.entries) {
+        normalized[mapEntry.key.toString()] = mapEntry.value;
+      }
+
+      try {
+        await _database.upsertSeriesProgress(
+          SeriesProgress.fromJson(normalized),
+        );
+      } catch (_) {
+        // Older or malformed progress entries must not block a backup restore.
+      }
+    }
+
     await refresh();
     return parsedItems.length;
   }
 
   Future<void> clearCollection() async {
     await _database.clear();
+    await _database.clearSeriesProgress();
     await refresh();
   }
 

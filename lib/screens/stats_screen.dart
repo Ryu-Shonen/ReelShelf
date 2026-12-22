@@ -8,13 +8,18 @@ class StatsView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = AppStateScope.of(context).ownedItems;
+    final movies = items.where((item) => !item.isSeries).toList();
+    final series = items.where((item) => item.isSeries).toList();
     final totalValue = items.fold<double>(0, (sum, item) => sum + (item.purchasePrice ?? 0));
     final favorites = items.where((e) => e.favorite).length;
     final fourK = items.where((e) => e.mediaFormat == '4K UHD').length;
     final bluRay = items.where((e) => e.mediaFormat == 'Blu-ray').length;
     final steelbooks = items.where((e) => e.mediaFormat == 'Steelbook').length;
     final withPrice = items.where((e) => e.purchasePrice != null).length;
-    final totalRuntime = items.fold<int>(0, (sum, item) => sum + (item.runtime ?? 0));
+    final totalRuntime = movies.fold<int>(
+      0,
+      (sum, item) => sum + (item.runtime ?? 0),
+    );
 
     final formatCounts = <String, int>{};
     for (final item in items) {
@@ -28,7 +33,7 @@ class StatsView extends StatelessWidget {
       children: [
         _HeroStat(
           count: items.length.toString(),
-          label: 'Filme in deiner Sammlung',
+          label: '${movies.length} Filme · ${series.length} Serien',
           icon: Icons.local_movies_rounded,
         ),
         const SizedBox(height: 14),
@@ -43,7 +48,7 @@ class StatsView extends StatelessWidget {
             _StatCard(label: '4K UHD', value: '$fourK', icon: Icons.hd_rounded),
             _StatCard(label: 'Blu-rays', value: '$bluRay', icon: Icons.album_rounded),
             _StatCard(label: 'Steelbooks', value: '$steelbooks', icon: Icons.auto_awesome_rounded),
-            _StatCard(label: 'Favoriten', value: '$favorites', icon: Icons.favorite_rounded),
+            _StatCard(label: 'Serien', value: '${series.length}', icon: Icons.tv_rounded),
           ],
         ),
         const SizedBox(height: 22),
@@ -66,7 +71,7 @@ class StatsView extends StatelessWidget {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        'Kaufpreise für $withPrice von ${items.length} Filmen erfasst',
+                        'Kaufpreise für $withPrice von ${items.length} Titeln erfasst',
                         style: TextStyle(color: Colors.white.withValues(alpha: 0.55)),
                       ),
                     ],

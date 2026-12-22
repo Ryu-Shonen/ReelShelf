@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../state/app_state.dart';
 import 'add_movie_screen.dart';
+import 'add_series_screen.dart';
 import 'library_screen.dart';
 import 'settings_screen.dart';
+import 'series_progress_screen.dart';
 import 'stats_screen.dart';
 import 'wishlist_screen.dart';
 
@@ -39,6 +41,67 @@ class _ShellScreenState extends State<ShellScreen> {
     return _openAdd(wishlist: true);
   }
 
+
+  Future<void> _openSeriesAdd({
+    bool autoScanCover = false,
+  }) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => AddSeriesScreen(
+          autoScanCover: autoScanCover,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showAddMenu() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            16,
+            0,
+            16,
+            20,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading:
+                    const Icon(Icons.movie_outlined),
+                title:
+                    const Text('Film hinzufügen'),
+                subtitle: const Text(
+                  'TMDB-Suche oder Filmcover scannen',
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  _openCollectionAdd();
+                },
+              ),
+              ListTile(
+                leading:
+                    const Icon(Icons.tv_rounded),
+                title:
+                    const Text('Serie hinzufügen'),
+                subtitle: const Text(
+                  'Serie suchen und deine physische Box registrieren',
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  _openSeriesAdd();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _scanCover() {
     return _openAdd(
       wishlist: _index == 1,
@@ -49,19 +112,30 @@ class _ShellScreenState extends State<ShellScreen> {
   @override
   Widget build(BuildContext context) {
     final state = AppStateScope.of(context);
-    final titles = ['Meine Sammlung', 'Wunschliste', 'Statistik'];
+    final titles = [
+      'Meine Sammlung',
+      'Wunschliste',
+      'Serienfortschritt',
+      'Statistik',
+    ];
 
     return Scaffold(
       appBar: AppBar(
         title: Text(titles[_index]),
         actions: [
-          if (_index != 2)
+          if (_index == 0)
             IconButton(
-              tooltip: _index == 0 ? 'Film hinzufügen' : 'Film zur Wunschliste',
-              onPressed: () => _openAdd(wishlist: _index == 1),
+              tooltip: 'Titel hinzufügen',
+              onPressed: _showAddMenu,
               icon: const Icon(Icons.add_rounded),
             ),
-          if (_index != 2)
+          if (_index == 1)
+            IconButton(
+              tooltip: 'Film zur Wunschliste',
+              onPressed: () => _openAdd(wishlist: true),
+              icon: const Icon(Icons.add_rounded),
+            ),
+          if (_index == 0 || _index == 1)
             IconButton(
               tooltip: 'Filmcover scannen',
               onPressed: _scanCover,
@@ -81,8 +155,9 @@ class _ShellScreenState extends State<ShellScreen> {
           ? IndexedStack(
               index: _index,
               children: [
-                LibraryView(onAdd: _openCollectionAdd),
+                LibraryView(onAdd: _showAddMenu),
                 WishlistView(onAdd: _openWishlistAdd),
+                const SeriesProgressView(),
                 const StatsView(),
               ],
             )
@@ -100,6 +175,11 @@ class _ShellScreenState extends State<ShellScreen> {
             icon: Icon(Icons.bookmark_border_rounded),
             selectedIcon: Icon(Icons.bookmark_rounded),
             label: 'Wunschliste',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.playlist_play_outlined),
+            selectedIcon: Icon(Icons.playlist_play_rounded),
+            label: 'Fortschritt',
           ),
           NavigationDestination(
             icon: Icon(Icons.bar_chart_rounded),

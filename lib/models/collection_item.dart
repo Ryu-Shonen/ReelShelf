@@ -15,6 +15,11 @@ class CollectionItem {
     this.voteAverage,
     this.userRating,
     this.originalLanguage,
+    this.contentType = 'movie',
+    this.numberOfSeasons,
+    this.numberOfEpisodes,
+    this.ownedSeasons = '',
+    this.seriesStatus = '',
     this.mediaFormat = 'Blu-ray',
     this.edition = '',
     this.ean = '',
@@ -44,6 +49,16 @@ class CollectionItem {
   final double? voteAverage;
   final double? userRating;
   final String? originalLanguage;
+
+  /// "movie" or "series".
+  final String contentType;
+  final int? numberOfSeasons;
+  final int? numberOfEpisodes;
+
+  /// Comma-separated regular season numbers, e.g. "1,2,3,4".
+  final String ownedSeasons;
+  final String seriesStatus;
+
   final String mediaFormat;
   final String edition;
   final String ean;
@@ -56,6 +71,33 @@ class CollectionItem {
   final bool wishlist;
   final DateTime createdAt;
   final DateTime updatedAt;
+
+  bool get isSeries => contentType == 'series';
+
+  List<int> get ownedSeasonNumbers {
+    final values = ownedSeasons
+        .split(',')
+        .map((value) => int.tryParse(value.trim()))
+        .whereType<int>()
+        .where((value) => value > 0)
+        .toSet()
+        .toList()
+      ..sort();
+    return values;
+  }
+
+  String get ownedSeasonsLabel {
+    final seasons = ownedSeasonNumbers;
+    if (seasons.isEmpty) return '';
+    if (numberOfSeasons != null &&
+        seasons.length == numberOfSeasons) {
+      return 'Komplette Serie · Staffel 1–$numberOfSeasons';
+    }
+    if (seasons.length == 1) {
+      return 'Staffel ${seasons.first}';
+    }
+    return 'Staffeln ${seasons.join(', ')}';
+  }
 
   static const mediaFormats = <String>[
     '4K UHD',
@@ -99,6 +141,11 @@ class CollectionItem {
     double? voteAverage,
     double? userRating,
     String? originalLanguage,
+    String? contentType,
+    int? numberOfSeasons,
+    int? numberOfEpisodes,
+    String? ownedSeasons,
+    String? seriesStatus,
     String? mediaFormat,
     String? edition,
     String? ean,
@@ -127,7 +174,15 @@ class CollectionItem {
       genres: genres ?? this.genres,
       voteAverage: voteAverage ?? this.voteAverage,
       userRating: userRating ?? this.userRating,
-      originalLanguage: originalLanguage ?? this.originalLanguage,
+      originalLanguage:
+          originalLanguage ?? this.originalLanguage,
+      contentType: contentType ?? this.contentType,
+      numberOfSeasons:
+          numberOfSeasons ?? this.numberOfSeasons,
+      numberOfEpisodes:
+          numberOfEpisodes ?? this.numberOfEpisodes,
+      ownedSeasons: ownedSeasons ?? this.ownedSeasons,
+      seriesStatus: seriesStatus ?? this.seriesStatus,
       mediaFormat: mediaFormat ?? this.mediaFormat,
       edition: edition ?? this.edition,
       ean: ean ?? this.ean,
@@ -160,6 +215,11 @@ class CollectionItem {
       voteAverage: voteAverage,
       userRating: userRating,
       originalLanguage: originalLanguage,
+      contentType: contentType,
+      numberOfSeasons: numberOfSeasons,
+      numberOfEpisodes: numberOfEpisodes,
+      ownedSeasons: ownedSeasons,
+      seriesStatus: seriesStatus,
       mediaFormat: mediaFormat,
       edition: edition,
       ean: ean,
@@ -191,6 +251,11 @@ class CollectionItem {
       voteAverage: voteAverage,
       userRating: userRating,
       originalLanguage: originalLanguage,
+      contentType: contentType,
+      numberOfSeasons: numberOfSeasons,
+      numberOfEpisodes: numberOfEpisodes,
+      ownedSeasons: ownedSeasons,
+      seriesStatus: seriesStatus,
       mediaFormat: mediaFormat,
       edition: edition,
       ean: ean,
@@ -223,6 +288,11 @@ class CollectionItem {
       'vote_average': voteAverage,
       'user_rating': userRating,
       'original_language': originalLanguage,
+      'content_type': contentType,
+      'number_of_seasons': numberOfSeasons,
+      'number_of_episodes': numberOfEpisodes,
+      'owned_seasons': ownedSeasons,
+      'series_status': seriesStatus,
       'media_format': mediaFormat,
       'edition': edition,
       'ean': ean,
@@ -238,7 +308,9 @@ class CollectionItem {
     };
   }
 
-  factory CollectionItem.fromDbMap(Map<String, Object?> map) {
+  factory CollectionItem.fromDbMap(
+    Map<String, Object?> map,
+  ) {
     return CollectionItem(
       id: map['id'] as int?,
       releaseId: map['release_id'] as int?,
@@ -252,31 +324,51 @@ class CollectionItem {
       overview: map['overview'] as String?,
       runtime: map['runtime'] as int?,
       genres: (map['genres'] as String?) ?? '',
-      voteAverage: (map['vote_average'] as num?)?.toDouble(),
-      userRating: (map['user_rating'] as num?)?.toDouble(),
-      originalLanguage: map['original_language'] as String?,
-      mediaFormat: (map['media_format'] as String?) ?? 'Blu-ray',
+      voteAverage:
+          (map['vote_average'] as num?)?.toDouble(),
+      userRating:
+          (map['user_rating'] as num?)?.toDouble(),
+      originalLanguage:
+          map['original_language'] as String?,
+      contentType:
+          (map['content_type'] as String?) ?? 'movie',
+      numberOfSeasons:
+          (map['number_of_seasons'] as num?)?.toInt(),
+      numberOfEpisodes:
+          (map['number_of_episodes'] as num?)?.toInt(),
+      ownedSeasons:
+          (map['owned_seasons'] as String?) ?? '',
+      seriesStatus:
+          (map['series_status'] as String?) ?? '',
+      mediaFormat:
+          (map['media_format'] as String?) ?? 'Blu-ray',
       edition: (map['edition'] as String?) ?? '',
       ean: (map['ean'] as String?) ?? '',
-      purchasePrice: (map['purchase_price'] as num?)?.toDouble(),
+      purchasePrice:
+          (map['purchase_price'] as num?)?.toDouble(),
       purchaseDate: map['purchase_date'] as String?,
-      condition: (map['condition'] as String?) ?? 'Sehr gut',
+      condition:
+          (map['condition'] as String?) ?? 'Sehr gut',
       location: (map['location'] as String?) ?? '',
       notes: (map['notes'] as String?) ?? '',
       favorite: (map['favorite'] as int? ?? 0) == 1,
       wishlist: (map['wishlist'] as int? ?? 0) == 1,
-      createdAt:
-          DateTime.tryParse(map['created_at'] as String? ?? '') ??
-              DateTime.now(),
-      updatedAt:
-          DateTime.tryParse(map['updated_at'] as String? ?? '') ??
-              DateTime.now(),
+      createdAt: DateTime.tryParse(
+            map['created_at'] as String? ?? '',
+          ) ??
+          DateTime.now(),
+      updatedAt: DateTime.tryParse(
+            map['updated_at'] as String? ?? '',
+          ) ??
+          DateTime.now(),
     );
   }
 
   Map<String, Object?> toJson() => toDbMap();
 
-  factory CollectionItem.fromJson(Map<String, dynamic> map) {
+  factory CollectionItem.fromJson(
+    Map<String, dynamic> map,
+  ) {
     final normalized = <String, Object?>{};
     for (final entry in map.entries) {
       normalized[entry.key] = entry.value;

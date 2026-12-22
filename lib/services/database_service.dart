@@ -5,6 +5,7 @@ import '../models/collection_item.dart';
 import '../models/imdb_rating.dart';
 import '../models/physical_release.dart';
 import '../models/release_component.dart';
+import '../models/series_progress.dart';
 
 class DatabaseService {
   Database? _database;
@@ -17,7 +18,7 @@ class DatabaseService {
 
     _database = await openDatabase(
       path,
-      version: 5,
+      version: 6,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
@@ -25,6 +26,7 @@ class DatabaseService {
         await _createReleaseTables(db);
         await _createImdbRatingTable(db);
         await _createCollectionTable(db);
+        await _createSeriesProgressTable(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
@@ -92,6 +94,24 @@ class DatabaseService {
           await db.execute(
             'ALTER TABLE collection_items ADD COLUMN user_rating REAL',
           );
+        }
+        if (oldVersion < 6) {
+          await db.execute(
+            "ALTER TABLE collection_items ADD COLUMN content_type TEXT NOT NULL DEFAULT 'movie'",
+          );
+          await db.execute(
+            'ALTER TABLE collection_items ADD COLUMN number_of_seasons INTEGER',
+          );
+          await db.execute(
+            'ALTER TABLE collection_items ADD COLUMN number_of_episodes INTEGER',
+          );
+          await db.execute(
+            "ALTER TABLE collection_items ADD COLUMN owned_seasons TEXT NOT NULL DEFAULT ''",
+          );
+          await db.execute(
+            "ALTER TABLE collection_items ADD COLUMN series_status TEXT NOT NULL DEFAULT ''",
+          );
+          await _createSeriesProgressTable(db);
         }
       },
     );
@@ -161,6 +181,25 @@ class DatabaseService {
     );
   }
 
+
+  Future<void> _createSeriesProgressTable(
+    Database db,
+  ) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS series_progress (
+        tmdb_id INTEGER PRIMARY KEY,
+        title TEXT NOT NULL,
+        poster_path TEXT,
+        next_season INTEGER NOT NULL DEFAULT 1,
+        next_episode INTEGER NOT NULL DEFAULT 1,
+        watched_episodes INTEGER NOT NULL DEFAULT 0,
+        total_episodes INTEGER,
+        completed INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+  }
+
   Future<void> _createCollectionTable(Database db) async {
     await db.execute('''
       CREATE TABLE collection_items (
@@ -179,6 +218,11 @@ class DatabaseService {
         vote_average REAL,
         user_rating REAL,
         original_language TEXT,
+        content_type TEXT NOT NULL DEFAULT 'movie',
+        number_of_seasons INTEGER,
+        number_of_episodes INTEGER,
+        owned_seasons TEXT NOT NULL DEFAULT '',
+        series_status TEXT NOT NULL DEFAULT '',
         media_format TEXT NOT NULL DEFAULT 'Blu-ray',
         edition TEXT NOT NULL DEFAULT '',
         ean TEXT NOT NULL DEFAULT '',
@@ -472,6 +516,44 @@ class DatabaseService {
         );
       }
     });
+  }
+
+
+  Future<Map<int, SeriesProgress>>
+      getAllSeriesProgress() async {
+    final db = await database;
+    final rows = await db.query('series_progress');
+
+    return {
+      for (final row in rows)
+        (row['tmdb_id'] as num).toInt():
+            SeriesProgress.fromDbMap(row),
+    };
+  }
+
+  Future<void> upsertSeriesProgress(
+    SeriesProgress progress,
+  ) async {
+    final db = await database;
+    await db.insert(
+      'series_progress',
+      progress.toDbMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<void> deleteSeriesProgress(int tmdbId) async {
+    final db = await database;
+    await db.delete(
+      'series_progress',
+      where: 'tmdb_id = ?',
+      whereArgs: [tmdbId],
+    );
+  }
+
+  Future<void> clearSeriesProgress() async {
+    final db = await database;
+    await db.delete('series_progress');
   }
 
   Future<void> clearImdbRatings() async {
