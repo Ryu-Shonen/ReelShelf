@@ -11,7 +11,6 @@ class StatsView extends StatelessWidget {
     final movies = items.where((item) => !item.isSeries).toList();
     final series = items.where((item) => item.isSeries).toList();
     final totalValue = items.fold<double>(0, (sum, item) => sum + (item.purchasePrice ?? 0));
-    final favorites = items.where((e) => e.favorite).length;
     final fourK = items.where((e) => e.mediaFormat == '4K UHD').length;
     final bluRay = items.where((e) => e.mediaFormat == 'Blu-ray').length;
     final steelbooks = items.where((e) => e.mediaFormat == 'Steelbook').length;
